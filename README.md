@@ -33,6 +33,40 @@ Constants: 471.25 MHz (ch 14), NTSC-M mode `m`, 13.5 Msps (exact NTSC pixel rate
 
 > Legal/safety: unlicensed UHF TV RF isn't FCC-compliant. Keep the amp off, sessions short, indoors, no external antenna. See "Legal & safety" below.
 
+### Live broadcast from OBS
+
+hacktv reads its input through ffmpeg, so it can take a **live stream** as easily as a file. Pipe OBS to hacktv over a local UDP MPEG-TS link — no capture card, no RTMP server:
+
+```
+OBS ──(MPEG-TS / UDP 127.0.0.1:1234)──▶ hacktv ──(NTSC-M)──▶ HackRF
+```
+
+1. Start the radio side first (it waits for OBS):
+
+   ```bash
+   scripts/tx-obs.sh --gain 47 --amp
+   ```
+
+2. In **OBS → Settings → Output** (Output Mode: *Advanced*, **Recording** tab):
+
+   | Field | Value |
+   |-------|-------|
+   | Type | Custom Output (FFmpeg) |
+   | FFmpeg Output Type | Output to URL |
+   | File path or URL | `udp://127.0.0.1:1234?pkt_size=1316` |
+   | Container Format | `mpegts` |
+   | Video Encoder | `mpeg2video` (h264 also works) |
+   | Video Bitrate | ~4000 Kbps |
+   | Keyframe interval (frames) | 30 |
+   | Audio Encoder | `mp2` (or aac), 192 kbps |
+   | Rescale Output | 640x480 (or 720x480) |
+
+   And in **Settings → Video**: Output resolution 640x480, FPS `30000/1001` (29.97) for clean NTSC timing.
+
+3. Click **Start Recording** — that starts the UDP output. hacktv locks in ~1 s and your live OBS scene goes out on ch 14. Ctrl-C on `tx-obs.sh` to stop.
+
+Expect ~1–3 s of latency (encode + network + hacktv buffering). For more resilient A/V sync you can switch both ends to SRT (`srt://…?mode=listener`), but plain UDP is simplest and works.
+
 ## What works on this host
 
 **Cyclic playback only.** Short pre-rendered IQ clips get uploaded once to the Pluto's on-board DDR, and the TX DMA loops them from local memory — zero USB traffic during playback, so NTSC sync is rock-solid. Loop length is capped by DDR:
