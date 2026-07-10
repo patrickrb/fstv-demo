@@ -9,7 +9,8 @@ LO=${1:-}
 RATE=${2:-}
 BW=${3:-}
 GAIN=${4:-}
-URI=${PLUTO_URI:-usb:}
+# macOS enumerates the Pluto as a USB-ethernet gadget (ip:192.168.2.1); WSL/usbipd uses usb:.
+URI=${PLUTO_URI:-$([[ $(uname) == Darwin ]] && echo ip:192.168.2.1 || echo usb:)}
 
 if [[ -z "$LO" || -z "$RATE" || -z "$BW" || -z "$GAIN" ]]; then
     echo "Usage: $(basename "$0") <lo_hz> <rate_sps> <bw_hz> <gain_db>" >&2

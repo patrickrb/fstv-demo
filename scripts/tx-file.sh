@@ -26,9 +26,10 @@ GAIN=${2:-0}
 LO=471250000
 RATE=7993007
 BW=8000000
-URI=${PLUTO_URI:-usb:}
+# macOS enumerates the Pluto as a USB-ethernet gadget (ip:192.168.2.1); WSL/usbipd uses usb:.
+URI=${PLUTO_URI:-$([[ $(uname) == Darwin ]] && echo ip:192.168.2.1 || echo usb:)}
 
-FILESIZE=$(stat -c %s "$INPUT")
+FILESIZE=$(wc -c < "$INPUT")
 SAMPLES=$((FILESIZE / 4))
 MAX_SAMPLES=$((60 * 1024 * 1024 / 4))
 if (( SAMPLES > MAX_SAMPLES )); then

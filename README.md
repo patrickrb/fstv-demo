@@ -1,6 +1,37 @@
 # fstv-bsides-demo
 
-Transmit analog NTSC-M from an ADALM-PLUTO on Windows to a Sony Watchman FDL-22, tuned to **US UHF channel 14 (visual carrier 471.25 MHz)**.
+Transmit analog NTSC-M to a Sony Watchman FDL-22, tuned to **US UHF channel 14 (visual carrier 471.25 MHz)**. Two hardware paths:
+
+- **HackRF One (recommended, macOS/Linux)** — real-time streaming, full-length video, no loop cap. See below.
+- **ADALM-PLUTO (Windows/WSL/macOS)** — cyclic playback only, ≤ ~2 s clips. See "What works on this host".
+
+## HackRF real-time path (recommended)
+
+Unlike the Pluto, the HackRF streams live over USB — `hacktv` decodes the video with ffmpeg and modulates NTSC-M straight to the radio. **No IQ pre-render, no DDR loop cap, any-length video.** This is the simplest and best-looking path.
+
+### Setup (macOS)
+
+Requires [Homebrew](https://brew.sh):
+
+```bash
+scripts/install-mac.sh     # ffmpeg + coreutils + libiio + hacktv (built with HackRF support)
+hackrf_info                # confirm the board is seen
+```
+
+If you already ran `install-mac.sh` before installing `hackrf`, re-run it — it rebuilds hacktv against libhackrf.
+
+### Run
+
+```bash
+./demo-hackrf.sh                              # colour bars, or media/channel/*.mp4 if present
+scripts/tx-hackrf.sh media/bbb-trailer.mp4    # loop one video, real-time
+scripts/tx-hackrf.sh media/channel/*.mp4      # playlist, looped forever
+scripts/tx-hackrf.sh clip.mp4 --gain 30 --amp # more output (amp off by default)
+```
+
+Constants: 471.25 MHz (ch 14), NTSC-M mode `m`, 13.5 Msps (exact NTSC pixel rate — no hacktv timing warning). TX VGA gain defaults to 20 dB with the RF amp **off**; a Watchman inches away needs very little. Tune it to UHF ch 14. Ctrl-C stops.
+
+> Legal/safety: unlicensed UHF TV RF isn't FCC-compliant. Keep the amp off, sessions short, indoors, no external antenna. See "Legal & safety" below.
 
 ## What works on this host
 
@@ -135,6 +166,40 @@ This host has been flashed with F5OEO's `tezuka_fw`. Practical differences vs. s
 - No cI8 host→Pluto TX streaming path for generic `iio_writedev` — tezuka's 8-bit mode is for its on-device DATV toolchain only.
 
 Rollback: copy `firmware/plutosdr-fw-v0.39.pluto.frm` to the Pluto's mass-storage drive on Windows after `usbipd detach`, rename to `pluto.frm`, eject. 3–4 min flash cycle.
+
+## macOS cyclic-playback path
+
+Runs natively on macOS (Apple Silicon or Intel) — **no WSL, no `usbipd`**. macOS enumerates the Pluto as a USB-ethernet gadget, so libiio reaches it at `ip:192.168.2.1` directly. The scripts detect Darwin and default `PLUTO_URI` to `ip:192.168.2.1` automatically.
+
+### One-time setup
+
+Requires [Homebrew](https://brew.sh). Then:
+
+```bash
+scripts/install-mac.sh
+```
+
+This `brew install`s ffmpeg + coreutils, builds **libiio v0.26** (`iio_info`/`iio_attr`/`iio_writedev`) and **hacktv** from source, and installs them into the Homebrew prefix. Idempotent.
+
+### Play something
+
+Same scripts as the Linux path — they're portable:
+
+```bash
+scripts/tx-testpattern.sh                                   # auto-render bars + cyclic loop
+scripts/render-iq.sh <video> <start_s> <dur_s> <out.iq16>   # render a ≤2 s clip
+scripts/tx-file.sh <out.iq16>                               # cyclic playback
+scripts/tx-cycle.sh media/channel 30                        # rotate *.iq16, 30 s each
+./demo.sh                                                   # one-command: bars, or media/channel/*.iq16 rotation
+```
+
+Plug in the Pluto, wait ~10 s for the `192.168.2.x` interface to appear (`ifconfig | grep 192.168.2`), then run. Tune the Watchman to **UHF ch 14**. Ctrl-C stops.
+
+### macOS notes
+
+- The `usb:` libiio URI (used by WSL/usbipd) reports `Bad URI` on macOS — that's expected; the network context `ip:192.168.2.1` is the supported path here. Override with `PLUTO_URI=…` if needed.
+- The render scripts auto-resolve GNU coreutils as `gtimeout`/`gtruncate` (from `brew install coreutils`); no `gnubin` PATH shim required.
+- Same cyclic-only physics as every other host: ≤ ~2 s loops, no real-time streaming.
 
 ## Troubleshooting
 
