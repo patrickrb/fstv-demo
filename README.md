@@ -67,6 +67,21 @@ OBS ──(MPEG-TS / UDP 127.0.0.1:1234)──▶ hacktv ──(NTSC-M)──▶
 
 Expect ~1–3 s of latency (encode + network + hacktv buffering). For more resilient A/V sync you can switch both ends to SRT (`srt://…?mode=listener`), but plain UDP is simplest and works.
 
+#### Also save the broadcast to disk
+
+OBS's URL output can't also write a file, so `tx-obs.sh --record` tees the stream on the receive side — a byte-exact copy to disk while it still feeds the HackRF. No OBS changes needed.
+
+```bash
+scripts/tx-obs.sh --gain 47 --amp --record             # → obs-broadcast-<timestamp>.ts
+scripts/tx-obs.sh --gain 47 --amp --record myshow.ts   # your own filename
+```
+
+The copy is saved as **MPEG-TS** (`.ts`) on purpose — it survives an abrupt Ctrl-C with no corruption (unlike `.mp4`, which needs a clean finalize). Remux to mp4 afterward if you want:
+
+```bash
+ffmpeg -i obs-broadcast-*.ts -c copy out.mp4
+```
+
 ## What works on this host
 
 **Cyclic playback only.** Short pre-rendered IQ clips get uploaded once to the Pluto's on-board DDR, and the TX DMA loops them from local memory — zero USB traffic during playback, so NTSC sync is rock-solid. Loop length is capped by DDR:
