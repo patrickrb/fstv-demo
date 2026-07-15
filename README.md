@@ -23,11 +23,14 @@ If you already ran `install-mac.sh` before installing `hackrf`, re-run it — it
 ### Run
 
 ```bash
+scripts/fetch-commercials.sh                  # (optional) pull 90s commercials into media/channel/
 ./demo-hackrf.sh                              # colour bars, or media/channel/*.mp4 if present
 scripts/tx-hackrf.sh media/bbb-trailer.mp4    # loop one video, real-time
 scripts/tx-hackrf.sh media/channel/*.mp4      # playlist, looped forever
 scripts/tx-hackrf.sh clip.mp4 --gain 30 --amp # more output (amp off by default)
 ```
+
+Video files live in `media/` and are **not** committed (they're reproducible — see `.gitignore`). `fetch-commercials.sh` downloads a ready-made 90s-commercial playlist from the Internet Archive; or drop any `.mp4` into `media/channel/` yourself.
 
 Constants: 471.25 MHz (ch 14), NTSC-M mode `m`, 13.5 Msps (exact NTSC pixel rate — no hacktv timing warning). TX VGA gain defaults to 20 dB with the RF amp **off**; a Watchman inches away needs very little. Tune it to UHF ch 14. Ctrl-C stops.
 
