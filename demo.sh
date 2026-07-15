@@ -47,17 +47,25 @@ for t in hacktv iio_info iio_attr iio_writedev; do
 done
 
 # 2. Pluto reachable?
-URI=${PLUTO_URI:-usb:}
+# macOS enumerates the Pluto as a USB-ethernet gadget (ip:192.168.2.1); WSL/usbipd uses usb:.
+URI=${PLUTO_URI:-$([[ $(uname) == Darwin ]] && echo ip:192.168.2.1 || echo usb:)}
 if ! iio_info -u "$URI" >/dev/null 2>&1; then
     if iio_info -u ip:192.168.2.1 >/dev/null 2>&1; then
         echo "[pluto] usb: URI unavailable — falling back to ip:192.168.2.1"
         export PLUTO_URI=ip:192.168.2.1
         URI=$PLUTO_URI
     else
-        fail "Pluto not reachable via 'usb:' or 'ip:192.168.2.1'.
+        if [[ $(uname) == Darwin ]]; then
+            fail "Pluto not reachable at ip:192.168.2.1.
+       On macOS the Pluto shows up as a USB-ethernet gadget. Plug it into USB,
+       wait ~10 s for the 192.168.2.x interface to appear, then re-run.
+       Check with: ifconfig | grep 192.168.2   and   iio_info -u ip:192.168.2.1"
+        else
+            fail "Pluto not reachable via 'usb:' or 'ip:192.168.2.1'.
        From a Windows PowerShell:
            usbipd attach --wsl --busid <id> --auto-attach
        (or plug in the Pluto if it's not connected)"
+        fi
     fi
 fi
 echo "[pluto] reachable via $URI"

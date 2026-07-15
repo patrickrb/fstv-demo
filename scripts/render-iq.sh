@@ -38,11 +38,18 @@ if (( EXPECTED_SAMPLES > MAX_SAMPLES )); then
 fi
 
 for tool in ffmpeg hacktv; do
-    command -v "$tool" >/dev/null || { echo "Missing $tool; run scripts/install-linux.sh"; exit 1; }
+    command -v "$tool" >/dev/null || { echo "Missing $tool; run scripts/install-linux.sh (Linux) or scripts/install-mac.sh (macOS)"; exit 1; }
 done
+# Portable GNU-coreutils resolution (macOS ships these as gtimeout/gtruncate).
+TIMEOUT=$(command -v timeout || command -v gtimeout || true)
+TRUNCATE=$(command -v truncate || command -v gtruncate || true)
+[[ -n "$TIMEOUT" ]]  || { echo "Missing 'timeout' (macOS: brew install coreutils)"  >&2; exit 1; }
+[[ -n "$TRUNCATE" ]] || { echo "Missing 'truncate' (macOS: brew install coreutils)" >&2; exit 1; }
 
-TRIMMED=$(mktemp --suffix=.mp4 /tmp/_hacktv_trim_XXXX)
-trap 'rm -f "$TRIMMED"' EXIT
+# Portable temp file (.mp4 suffix so ffmpeg picks the container; BSD mktemp has no --suffix).
+TRIMDIR=$(mktemp -d "${TMPDIR:-/tmp}/_hacktv_trim.XXXXXX")
+TRIMMED="$TRIMDIR/trim.mp4"
+trap 'rm -rf "$TRIMDIR"' EXIT
 
 mkdir -p "$(dirname "$OUT")"
 
@@ -52,14 +59,14 @@ ffmpeg -hide_banner -loglevel warning -y -ss "$START" -t "$DUR" -i "$INPUT" -c c
 echo "[2/2] Rendering NTSC-M IQ @ ${RATE} sps -> $OUT"
 rm -f "$OUT"
 # Let hacktv output more than DUR (it pre-rolls), then truncate to exact sample count.
-timeout $((${DUR%.*} + 30)) hacktv -o "file:$OUT" -t int16 -m m -s "$RATE" "$TRIMMED" || true
+"$TIMEOUT" $((${DUR%.*} + 30)) hacktv -o "file:$OUT" -t int16 -m m -s "$RATE" "$TRIMMED" || true
 
-ACTUAL=$(stat -c %s "$OUT" 2>/dev/null || echo 0)
+ACTUAL=$(wc -c < "$OUT" 2>/dev/null || echo 0)
 TARGET_BYTES=$((EXPECTED_SAMPLES * 4))
 if (( ACTUAL < TARGET_BYTES )); then
     echo "WARN: hacktv produced only $ACTUAL bytes (wanted ${TARGET_BYTES}). Clip may loop short; re-run with longer --dur or give hacktv more wall-clock time." >&2
     exit 0
 fi
 # Truncate DOWN to exactly TARGET_BYTES (round sample count)
-truncate -s "$TARGET_BYTES" "$OUT"
+"$TRUNCATE" -s "$TARGET_BYTES" "$OUT"
 echo "    wrote $(du -h "$OUT" | cut -f1) = ${EXPECTED_SAMPLES} samples = ${DUR}s loop"
